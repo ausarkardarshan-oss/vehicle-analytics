@@ -54,7 +54,11 @@ export const analyticsApi = {
   listVideos: () => fetchJson("/videos"),
   getWorkerHealth: () => fetchJson("/analysis/worker-health"),
   getActiveAnalysis: () => fetchJson("/analysis/active"),
-  startAnalysis: (videoId, settings) => postJson("/analysis/start", { videoId, settings }),
+  startAnalysis: (payload, settings) =>
+    postJson(
+      "/analysis/start",
+      typeof payload === "string" ? { sourceType: "upload", videoId: payload, settings } : payload
+    ),
   pauseAnalysis: (sessionId) => postJson(`/analysis/${encodeURIComponent(sessionId)}/pause`),
   resumeAnalysis: (sessionId) => postJson(`/analysis/${encodeURIComponent(sessionId)}/resume`),
   stopAnalysis: (sessionId) => postJson(`/analysis/${encodeURIComponent(sessionId)}/stop`),

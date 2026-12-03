@@ -56,10 +56,10 @@ export function createAnalysisService(workerUrl = env.aiWorkerUrl, fetchImpl = f
       }
     },
 
-    async startSession({ videoId, storedFilename, originalName, settings }) {
+    async startSession({ sourceType = "upload", videoId = "", storedFilename = "", originalName = "", settings }) {
       const res = await requestWorker("/sessions/start", {
         method: "POST",
-        body: { videoId, storedFilename, originalName, settings },
+        body: { sourceType, videoId, storedFilename, originalName, settings },
         timeoutMs: 8000,
       });
       if (!res.ok) {

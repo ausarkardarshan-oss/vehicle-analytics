@@ -44,7 +44,10 @@ class SessionState:
     session_id: str
     video_id: str
     video_filename: str
-    video_path: Path
+    video_path: Optional[Path]
+    source_type: str = "upload"
+    stream_source: str = ""
+    loop_stream: bool = False
     status: str = "Initializing"
     error: Optional[str] = None
     total_frames: int = 0
@@ -172,14 +175,34 @@ class AIWorkerManager:
         with self._lock:
             return self._sessions.get(session_id)
 
+    def _resolve_source(
+        self,
+        source_type: str,
+        stored_filename: str,
+        original_name: str,
+    ) -> tuple[str, Optional[Path], str, bool]:
+        if source_type == "sample":
+            sample_path = (PROJECT_ROOT / "sample-media" / "car-detection.mp4").resolve()
+            if not sample_path.exists():
+                raise FileNotFoundError("Sample video sample-media/car-detection.mp4 not found.")
+            return str(sample_path), sample_path, "Sample Traffic Feed (car-detection.mp4)", True
+        if source_type == "rtsp":
+            return self.cfg.rtsp_url, None, f"Live RTSP ({self.cfg.rtsp_url})", False
+
+        video_path = self._resolve_video_path(stored_filename)
+        return str(video_path), video_path, original_name or stored_filename, False
+
     def start_session(
         self,
         video_id: str,
         stored_filename: str,
         original_name: str,
         settings: Optional[dict] = None,
+        source_type: str = "upload",
     ) -> SessionState:
-        video_path = self._resolve_video_path(stored_filename)
+        stream_source, video_path, display_name, loop_stream = self._resolve_source(
+            source_type, stored_filename, original_name
+        )
         settings = settings or {}
 
         with self._lock:
@@ -193,9 +216,12 @@ class AIWorkerManager:
             session_id = f"vid-{uuid.uuid4().hex[:12]}"
             state = SessionState(
                 session_id=session_id,
-                video_id=video_id,
-                video_filename=original_name or stored_filename,
+                video_id=video_id or source_type,
+                video_filename=display_name,
                 video_path=video_path,
+                source_type=source_type,
+                stream_source=stream_source,
+                loop_stream=loop_stream,
                 status="Initializing",
                 settings={
                     "confidenceThreshold": float(
@@ -283,14 +309,19 @@ class AIWorkerManager:
                 incoming_side=self.cfg.incoming_side,
             )
 
-            cap = cv2.VideoCapture(str(state.video_path))
+            source_target = state.stream_source or str(state.video_path)
+            if state.source_type == "rtsp":
+                os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = f"rtsp_transport;{self.cfg.rtsp_transport}"
+                cap = cv2.VideoCapture(source_target, cv2.CAP_FFMPEG)
+            else:
+                cap = cv2.VideoCapture(source_target)
             if not cap.isOpened():
-                raise RuntimeError(f"OpenCV could not open video: {state.video_filename}")
+                raise RuntimeError(f"OpenCV could not open source: {state.video_filename}")
 
             src_fps = cap.get(cv2.CAP_PROP_FPS)
             if not src_fps or src_fps <= 1.0 or src_fps > 120.0:
                 src_fps = 15.0
-            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            total_frames = 0 if state.loop_stream or state.source_type == "rtsp" else int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
             state.source_fps = float(src_fps)
             state.total_frames = max(0, total_frames)
             state.duration_sec = (total_frames / src_fps) if total_frames > 0 else 0.0
@@ -331,6 +362,11 @@ class AIWorkerManager:
                 loop_t0 = time.perf_counter()
                 ok, frame = cap.read()
                 if not ok or frame is None:
+                    if state.loop_stream and not state.stop_event.is_set():
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                        tracker._tracks.clear()
+                        counter._last_centroid.clear()
+                        continue
                     break
 
                 frame_idx += 1
@@ -541,6 +577,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
                     stored_filename=str(body.get("storedFilename", "")),
                     original_name=str(body.get("originalName", "")),
                     settings=body.get("settings"),
+                    source_type=str(body.get("sourceType", "upload")),
                 )
                 self._send_json(HTTPStatus.CREATED, {"session": state.to_dict()})
             except RuntimeError as exc:

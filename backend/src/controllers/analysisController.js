@@ -20,7 +20,17 @@ export function createAnalysisController({ analysisService, videoService, snapsh
     }),
 
     start: wrap(async (req, res) => {
-      const { videoId, settings } = req.body || {};
+      const { sourceType = "upload", videoId, settings } = req.body || {};
+      if (sourceType === "sample" || sourceType === "rtsp") {
+        const session = await analysisService.startSession({
+          sourceType,
+          videoId: sourceType,
+          storedFilename: "",
+          originalName: sourceType,
+          settings,
+        });
+        return res.status(201).json({ session });
+      }
       if (!videoId) {
         return res.status(400).json({ error: "videoId is required." });
       }
@@ -29,6 +39,7 @@ export function createAnalysisController({ analysisService, videoService, snapsh
         return res.status(404).json({ error: "Uploaded video not found." });
       }
       const session = await analysisService.startSession({
+        sourceType: "upload",
         videoId,
         storedFilename: path.basename(found.filePath),
         originalName: found.record.originalName,

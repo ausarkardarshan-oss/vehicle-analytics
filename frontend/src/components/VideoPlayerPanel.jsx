@@ -5,6 +5,7 @@ import {
   Maximize2,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Square,
   Video,
@@ -19,26 +20,30 @@ function formatDuration(sec) {
 }
 
 export function VideoPlayerPanel({
-  video,
+  sources,
+  selectedSourceKey,
+  onSelectSourceKey,
+  selectedUpload,
   session,
   settings,
   onSettingsChange,
   workerReachable,
   busyAction,
   actionError,
-  onRunAnalysis,
+  onStartStream,
   onPause,
   onResume,
   onStop,
   onReplay,
+  onScrollToUpload,
 }) {
   const containerRef = useRef(null);
   const videoRef = useRef(null);
   const [rawMeta, setRawMeta] = useState({ duration: 0, width: 0, height: 0 });
   const [playbackError, setPlaybackError] = useState("");
-  const [viewMode, setViewMode] = useState("auto"); // 'auto' | 'raw'
+  const [viewMode, setViewMode] = useState("auto");
 
-  const status = session?.status || (video ? "Ready" : "No Video");
+  const status = session?.status || (selectedSourceKey ? "Ready" : "No Source");
   const isInitializing = status === "Initializing";
   const isProcessing = status === "Processing";
   const isPaused = status === "Paused";
@@ -46,8 +51,7 @@ export function VideoPlayerPanel({
 
   const hasAnnotatedOutput = Boolean(session && session.processedFrames > 0);
   const showAnnotated = viewMode === "auto" && (isProcessing || isPaused || hasAnnotatedOutput);
-
-  const srcUrl = video ? `${API_ORIGIN}${video.streamUrl}` : "";
+  const srcUrl = selectedUpload ? `${API_ORIGIN}${selectedUpload.streamUrl}` : "";
 
   const handleFullscreen = () => {
     const el = containerRef.current;
@@ -59,67 +63,66 @@ export function VideoPlayerPanel({
     }
   };
 
-  const chipClass =
-    isProcessing
-      ? "online"
-      : isPaused || isInitializing
-      ? "warning"
-      : status === "Failed"
-      ? "danger"
-      : status === "Completed"
-      ? "online"
-      : "offline";
-
   return (
-    <section className="card" aria-label="Uploaded Video Player & AI Controls">
+    <section className="card" aria-label="Live Video Stream & Controls">
       <div className="stream-header">
         <div>
-          <h3>Video Player &amp; AI Analysis Controls</h3>
+          <h3>Live Video Stream &amp; Controls</h3>
           <p className="muted-sm">
-            {video
-              ? `${video.originalName}${
-                  rawMeta.width ? ` (${rawMeta.width}x${rawMeta.height})` : ""
-                } • Duration: ${formatDuration(session?.durationSec || rawMeta.duration)}`
-              : "Upload or select a video above to preview and run analysis."}
+            RTSP / MP4 feed with YOLO bounding boxes, vehicle color &amp; tracking IDs, and virtual
+            counting line
           </p>
         </div>
 
         <div className="stream-controls">
-          <span className={`status-chip ${chipClass}`}>
+          <span
+            className={`status-chip ${
+              isProcessing
+                ? "online"
+                : isPaused || isInitializing
+                ? "warning"
+                : status === "Failed"
+                ? "danger"
+                : status === "Completed"
+                ? "online"
+                : "offline"
+            }`}
+          >
             {isInitializing && <Loader2 size={13} className="spin" />}
             <span>{status}</span>
           </span>
-          {hasAnnotatedOutput && (
-            <select
-              aria-label="Player view mode"
-              value={viewMode}
-              onChange={(e) => setViewMode(e.target.value)}
-            >
-              <option value="auto">AI Annotated View</option>
-              <option value="raw">Original Video</option>
-            </select>
+          {onScrollToUpload && (
+            <button type="button" className="btn-secondary" onClick={onScrollToUpload}>
+              <Plus size={14} />
+              <span>Add / Upload Source</span>
+            </button>
           )}
         </div>
       </div>
 
-      {!workerReachable && (
-        <div className="error-banner" style={{ margin: "0 0 12px" }} role="alert">
-          <AlertCircle size={16} />
-          <span>
-            Python AI Worker is offline (port 8001). Start it with{" "}
-            <code>.\scripts\start-ai-worker.ps1</code> before clicking Run Analysis.
-          </span>
-        </div>
-      )}
+      <div className="source-control-row">
+        <select
+          className="source-select"
+          aria-label="Select video stream source"
+          value={selectedSourceKey}
+          disabled={isActive}
+          onChange={(e) => onSelectSourceKey(e.target.value)}
+        >
+          {sources.map((src) => (
+            <option key={src.key} value={src.key}>
+              {src.label}
+              {session?.videoId === src.id && isProcessing ? " — running" : ""}
+            </option>
+          ))}
+        </select>
 
-      <div className="player-toolbar">
         <button
           type="button"
-          className="btn-primary"
-          disabled={!video || isActive || Boolean(busyAction) || !workerReachable}
+          className="btn-start-green"
+          disabled={!selectedSourceKey || isActive || Boolean(busyAction) || !workerReachable}
           onClick={() => {
             setViewMode("auto");
-            onRunAnalysis();
+            onStartStream();
           }}
         >
           {isInitializing || busyAction === "start" ? (
@@ -127,9 +130,21 @@ export function VideoPlayerPanel({
           ) : (
             <Play size={14} />
           )}
-          <span>Run Analysis</span>
+          <span>{selectedUpload ? "Run Analysis" : "Start Stream"}</span>
         </button>
 
+        <button
+          type="button"
+          className="btn-stop-red"
+          disabled={!isActive || Boolean(busyAction)}
+          onClick={onStop}
+        >
+          <Square size={14} />
+          <span>Stop Stream</span>
+        </button>
+      </div>
+
+      <div className="player-toolbar">
         <button
           type="button"
           className="btn-secondary"
@@ -153,17 +168,7 @@ export function VideoPlayerPanel({
         <button
           type="button"
           className="btn-secondary"
-          disabled={!isActive || Boolean(busyAction)}
-          onClick={onStop}
-        >
-          <Square size={14} />
-          <span>Stop</span>
-        </button>
-
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={!video || isInitializing || Boolean(busyAction) || !workerReachable}
+          disabled={!selectedSourceKey || isInitializing || Boolean(busyAction) || !workerReachable}
           onClick={() => {
             setViewMode("auto");
             onReplay();
@@ -173,22 +178,46 @@ export function VideoPlayerPanel({
           <span>Replay</span>
         </button>
 
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={!video}
-          onClick={handleFullscreen}
-        >
+        <button type="button" className="btn-secondary" onClick={handleFullscreen}>
           <Maximize2 size={14} />
           <span>Fullscreen</span>
         </button>
+
+        {hasAnnotatedOutput && selectedUpload && (
+          <select
+            aria-label="Player view mode"
+            value={viewMode}
+            onChange={(e) => setViewMode(e.target.value)}
+            style={{
+              padding: "7px 10px",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--surface-elevated)",
+              color: "var(--text)",
+              fontSize: 13,
+            }}
+          >
+            <option value="auto">AI Annotated Stream</option>
+            <option value="raw">Original Video</option>
+          </select>
+        )}
       </div>
+
+      {!workerReachable && (
+        <div className="error-banner" style={{ margin: "0 0 12px" }} role="alert">
+          <AlertCircle size={16} />
+          <span>
+            Python AI Worker is offline (port 8001). Run <code>.\scripts\start-ai-worker.ps1</code>{" "}
+            to enable live YOLO detection &amp; tracking.
+          </span>
+        </div>
+      )}
 
       {settings && onSettingsChange && (
         <div className="line-config-bar">
           <label htmlFor="playerLineRatio">
-            Counting Line Height: <strong>{Math.round(settings.lineYRatio * 100)}%</strong> (Incoming
-            ↓ / Outgoing ↑)
+            Counting Line Height: <strong>{Math.round(settings.lineYRatio * 100)}%</strong>{" "}
+            (Incoming ↓ / Outgoing ↑)
           </label>
           <input
             id="playerLineRatio"
@@ -211,14 +240,16 @@ export function VideoPlayerPanel({
             <div>
               <span className="meta-label">Progress</span>
               <span>
-                {session.progressPct}% ({session.processedFrames}
-                {session.totalFrames ? ` / ${session.totalFrames}` : ""} frames)
+                {session.totalFrames
+                  ? `${session.progressPct}% (${session.processedFrames}/${session.totalFrames} frames)`
+                  : `Live (${session.processedFrames} frames)`}
               </span>
             </div>
             <div>
               <span className="meta-label">Timeline</span>
               <span>
-                {formatDuration(session.currentTimeSec)} / {formatDuration(session.durationSec)}
+                {formatDuration(session.currentTimeSec)}
+                {session.durationSec ? ` / ${formatDuration(session.durationSec)}` : ""}
               </span>
             </div>
             <div>
@@ -226,13 +257,17 @@ export function VideoPlayerPanel({
               <span>{Number(session.processingFps || 0).toFixed(1)} FPS</span>
             </div>
             <div>
-              <span className="meta-label">Currently Tracked</span>
-              <span>{session.currentlyTracked ?? 0}</span>
+              <span className="meta-label">Counted / Tracked</span>
+              <span>
+                {session.crossedCount ?? 0} crossed • {session.currentlyTracked ?? 0} active
+              </span>
             </div>
           </div>
-          <div className="progress-track" style={{ marginTop: 0, marginBottom: 12 }}>
-            <div className="progress-fill" style={{ width: `${session.progressPct || 0}%` }} />
-          </div>
+          {session.totalFrames > 0 && (
+            <div className="progress-track" style={{ marginTop: 0, marginBottom: 12 }}>
+              <div className="progress-fill" style={{ width: `${session.progressPct || 0}%` }} />
+            </div>
+          )}
         </div>
       )}
 
@@ -244,7 +279,7 @@ export function VideoPlayerPanel({
       )}
 
       <div ref={containerRef} className="video-wrapper" style={{ position: "relative" }}>
-        {video && !showAnnotated && !isInitializing && !playbackError && settings && (
+        {selectedUpload && !showAnnotated && !isInitializing && !playbackError && settings && (
           <div
             className="counting-line-preview"
             style={{ top: `${Math.round(settings.lineYRatio * 100)}%` }}
@@ -252,12 +287,8 @@ export function VideoPlayerPanel({
             <span>Virtual Counting Line (In ↓ / Out ↑)</span>
           </div>
         )}
-        {!video ? (
-          <div className="video-placeholder">
-            <Video size={32} />
-            <p>Upload an MP4, AVI, or MOV file above to load it into the player.</p>
-          </div>
-        ) : showAnnotated ? (
+
+        {showAnnotated ? (
           isProcessing ? (
             <img
               key={`stream-${session.sessionId}`}
@@ -278,12 +309,7 @@ export function VideoPlayerPanel({
             <Loader2 size={32} className="spin text-cyan" />
             <p>Initializing YOLOv8n detector and opening video stream...</p>
           </div>
-        ) : playbackError ? (
-          <div className="video-placeholder">
-            <Video size={32} />
-            <p>{playbackError}</p>
-          </div>
-        ) : (
+        ) : selectedUpload && !playbackError ? (
           <video
             key={srcUrl}
             ref={videoRef}
@@ -303,10 +329,18 @@ export function VideoPlayerPanel({
             }}
             onError={() =>
               setPlaybackError(
-                "Browser cannot preview this codec directly (for example raw AVI). Click Run Analysis to process frames with OpenCV."
+                "Browser cannot preview this codec directly. Click Start Stream / Run Analysis to process frames with OpenCV."
               )
             }
           />
+        ) : (
+          <div className="video-placeholder">
+            <Video size={32} />
+            <p>
+              {playbackError ||
+                "Click Start Stream above to view live YOLO vehicle detection with color & tracking IDs."}
+            </p>
+          </div>
         )}
       </div>
     </section>

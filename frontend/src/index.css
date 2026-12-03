@@ -746,6 +746,59 @@ tbody tr.selected-row {
   margin-bottom: 12px;
 }
 
+.source-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.source-select {
+  flex: 1;
+  min-width: 240px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.btn-start-green,
+.btn-stop-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 9px;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #ffffff;
+  transition: filter 0.16s ease;
+}
+
+.btn-start-green {
+  background: #16a34a;
+}
+
+.btn-stop-red {
+  background: #ef4444;
+}
+
+.btn-start-green:hover:not(:disabled),
+.btn-stop-red:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-start-green:disabled,
+.btn-stop-red:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .line-config-bar {
   display: flex;
   align-items: center;

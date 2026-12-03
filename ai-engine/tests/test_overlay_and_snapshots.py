@@ -20,7 +20,7 @@ class TestOverlayAndSnapshots(unittest.TestCase):
     def test_label_format_and_non_overlapping_rects(self) -> None:
         self.assertEqual(
             format_vehicle_label("Car", 12, "White", 0.92),
-            "Car | ID: 12 | White | 92%",
+            "#12 CAR white 92%",
         )
 
         occupied = []
