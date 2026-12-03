@@ -1,7 +1,19 @@
 import { RotateCcw } from "lucide-react";
 
-const TYPES = ["", "Car", "Motorcycle", "Bus", "Truck", "Other"];
-const COLORS = ["", "White", "Black", "Silver", "Gray", "Red", "Blue", "Green", "Yellow", "Other"];
+const TYPES = ["", "Car", "Motorcycle", "Bicycle", "Bus", "Truck", "Other"];
+const COLORS = [
+  "",
+  "White",
+  "Black",
+  "Silver",
+  "Gray",
+  "Red",
+  "Blue",
+  "Green",
+  "Yellow",
+  "Brown",
+  "Other",
+];
 const DIRECTIONS = ["", "Incoming", "Outgoing"];
 
 export function FilterBar({ filters, onChange, onReset }) {
@@ -11,6 +23,18 @@ export function FilterBar({ filters, onChange, onReset }) {
 
   return (
     <section className="card filter-bar" aria-label="Analytics filters">
+      <div className="filter-group">
+        <label htmlFor="trackingId">Search Track ID</label>
+        <input
+          id="trackingId"
+          type="number"
+          min="0"
+          placeholder="e.g. 12"
+          value={filters.trackingId}
+          onChange={updateField("trackingId")}
+        />
+      </div>
+
       <div className="filter-group">
         <label htmlFor="startDate">From</label>
         <input
@@ -73,6 +97,14 @@ export function FilterBar({ filters, onChange, onReset }) {
               {d || "All Directions"}
             </option>
           ))}
+        </select>
+      </div>
+
+      <div className="filter-group">
+        <label htmlFor="sortOrder">Sort Time</label>
+        <select id="sortOrder" value={filters.sortOrder} onChange={updateField("sortOrder")}>
+          <option value="desc">Newest First</option>
+          <option value="asc">Oldest First</option>
         </select>
       </div>
 

@@ -1,5 +1,6 @@
 """Unit tests for VirtualLineCounter (Phase 5)."""
 
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 import unittest
@@ -11,6 +12,7 @@ from tracker import TrackedVehicle
 
 
 def _make_track(track_id: int, cx: int, cy: int, vtype: str = "Car") -> TrackedVehicle:
+    now = datetime.now(timezone.utc)
     return TrackedVehicle(
         track_id=track_id,
         bbox=(cx - 30, cy - 20, cx + 30, cy + 20),
@@ -19,6 +21,8 @@ def _make_track(track_id: int, cx: int, cy: int, vtype: str = "Car") -> TrackedV
         centroid=(cx, cy),
         history=[(cx, cy)],
         time_since_update=0,
+        first_seen_at=now,
+        last_seen_at=now,
     )
 
 

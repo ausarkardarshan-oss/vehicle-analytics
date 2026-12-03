@@ -50,11 +50,28 @@ export function createAnalyticsController({ analyticsService, streamService, dbH
       res.json({ items });
     }),
 
+    hourly: wrap(async (req, res) => {
+      const items = await analyticsService.getHourlyAnalytics(req.validatedFilters);
+      res.json({ items });
+    }),
+
     recentEvents: wrap(async (req, res) => {
       const data = await analyticsService.getRecentEvents({
         ...req.validatedFilters,
         ...req.pagination,
       });
+      res.json(data);
+    }),
+
+    exportCsv: wrap(async (req, res) => {
+      const csv = await analyticsService.exportEventsCsv(req.validatedFilters);
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="vehicle-events.csv"');
+      res.status(200).send(csv);
+    }),
+
+    sessions: wrap(async (req, res) => {
+      const data = await analyticsService.getSessions(req.pagination);
       res.json(data);
     }),
 

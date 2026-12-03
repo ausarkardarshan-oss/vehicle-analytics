@@ -1,132 +1,65 @@
 # REST API Documentation
 
 **Base URL:** `http://localhost:5000/api`  
-**CORS Origin:** Configured via `CORS_ORIGIN` in `.env` (default `http://localhost:5173`).
+**CORS Origin:** Configured via `CORS_ORIGIN` in `.env` (default `http://localhost:5173`, methods `GET`, `POST`, `DELETE`).
 
 ---
 
-## Common Query Filters
+## 1. Analytics & History Endpoints
 
-Supported on `/analytics/*` and `/events`:
+### Common Query Filters
+Supported on `/analytics/*`, `/events`, and `/events/export`:
 
 | Parameter | Type | Validation / Allowed Values |
 | :--- | :--- | :--- |
 | `startDate` | ISO-8601 string | Valid date/time; must be `<= endDate` |
 | `endDate` | ISO-8601 string | Valid date/time; must be `>= startDate` |
-| `vehicleType` | string | `Car`, `Motorcycle`, `Bus`, `Truck`, `Other` |
-| `vehicleColor` | string | `White`, `Black`, `Silver`, `Gray`, `Red`, `Blue`, `Green`, `Yellow`, `Other` |
+| `vehicleType` | string | `Car`, `Motorcycle`, `Bicycle`, `Bus`, `Truck`, `Other` |
+| `vehicleColor` | string | `White`, `Black`, `Silver`, `Gray`, `Red`, `Blue`, `Green`, `Yellow`, `Brown`, `Other` |
 | `direction` | string | `Incoming`, `Outgoing` |
+| `trackingId` | integer | Non-negative integer |
+| `sortOrder` | string | `desc` (default) or `asc` |
 
 Invalid parameters return **`400 Bad Request`** with `{ "error": "..." }`.
 
+- `GET /api/health` — Checks Express API and PostgreSQL (`200 ok` or `503 degraded`).
+- `GET /api/analytics/summary` — Combined `totalVehicles`, `byType`, `byColor`, `directions`.
+- `GET /api/analytics/total` — `{ "total": <number> }`.
+- `GET /api/analytics/by-type` — `{ "items": [{ "type", "count" }] }`.
+- `GET /api/analytics/by-color` — `{ "items": [{ "color", "count" }] }`.
+- `GET /api/analytics/directions` — `{ "incoming", "outgoing", "breakdown" }`.
+- `GET /api/analytics/daily` — UTC daily totals & incoming/outgoing counts.
+- `GET /api/analytics/hourly` — UTC hourly totals & incoming/outgoing counts.
+- `GET /api/events` — Paginated events (`page`, `limit` 1..100) including `first_seen_at`, `last_seen_at`, `snapshot_filename`.
+- `GET /api/events/export` — Streams filtered events as RFC-4180 CSV (`text/csv`).
+- `GET /api/sessions` — Paginated analysis session summaries (`analysis_sessions` joined with `vehicle_events`).
+- `GET /api/stream/status` — Live MediaMTX RTSP/HLS status (`traffic` and `traffic_annotated`).
+
 ---
 
-## Endpoints
+## 2. Video Upload & Cleanup Endpoints
 
-### 1. `GET /api/health`
-Checks Express API and PostgreSQL connectivity (`SELECT 1`).
-- **200 OK:**
-  ```json
-  {
-    "status": "ok",
-    "database": "connected",
-    "timestamp": "2026-12-03T15:56:07.824Z"
-  }
-  ```
-- **503 Service Unavailable:** Returned if PostgreSQL is unreachable.
+- `POST /api/videos/upload` (`multipart/form-data`, field `video`)
+  - Validates `.mp4`, `.avi`, `.mov` extensions, video MIME types, and `MAX_UPLOAD_MB` (default `150 MB`).
+  - Stores with a UUID filename (never exposes server filesystem paths in responses).
+  - Automatically prunes expired temporary uploads (`cleanupExpiredUploads`).
+- `GET /api/videos` — Lists available uploaded videos.
+- `GET /api/videos/:videoId/file` — Streams video with HTTP `206 Partial Content` byte-range support.
+- `DELETE /api/videos/:videoId` — Deletes temporary uploaded video from disk.
 
-### 2. `GET /api/analytics/summary`
-Returns combined totals, type counts, color distribution, and incoming/outgoing breakdown.
-- **200 OK (example from live verification):**
-  ```json
-  {
-    "totalVehicles": 3,
-    "byType": [
-      { "type": "Car", "count": 3 },
-      { "type": "Motorcycle", "count": 0 },
-      { "type": "Bus", "count": 0 },
-      { "type": "Truck", "count": 0 },
-      { "type": "Other", "count": 0 }
-    ],
-    "byColor": [
-      { "color": "White", "count": 3 },
-      { "color": "Black", "count": 0 }
-    ],
-    "directions": {
-      "incoming": 1,
-      "outgoing": 2,
-      "breakdown": [
-        { "direction": "Incoming", "count": 1 },
-        { "direction": "Outgoing", "count": 2 }
-      ]
-    }
-  }
-  ```
+---
 
-### 3. `GET /api/analytics/total`
-Returns `{ "total": <number> }`.
+## 3. AI Analysis Session Control & Snapshot Endpoints
 
-### 4. `GET /api/analytics/by-type`
-Returns `{ "items": [ { "type": "Car", "count": 3 }, ... ] }`.
+Proxied to the host-side Python AI Worker (`AI_WORKER_URL`, default `http://localhost:8001` or `http://host.docker.internal:8001` in Docker):
 
-### 5. `GET /api/analytics/by-color`
-Returns `{ "items": [ { "color": "White", "count": 3 }, ... ] }`.
-
-### 6. `GET /api/analytics/directions`
-Returns `{ "incoming": 1, "outgoing": 2, "breakdown": [...] }`.
-
-### 7. `GET /api/analytics/daily`
-Returns UTC day-by-day crossing totals:
-```json
-{
-  "items": [
-    { "date": "2026-12-03", "total": 3, "incoming": 1, "outgoing": 2 }
-  ]
-}
-```
-
-### 8. `GET /api/events`
-Returns paginated vehicle crossing events ordered by `event_timestamp DESC, id DESC`.
-- **Additional Query Params:** `page` (integer `>= 1`, default `1`), `limit` (integer `1..100`, default `20`).
-- **200 OK:**
-  ```json
-  {
-    "events": [
-      {
-        "id": "2",
-        "session_id": "e62fea50c23f4c20",
-        "tracking_id": 3,
-        "vehicle_type": "Car",
-        "vehicle_color": "White",
-        "direction": "Incoming",
-        "confidence": 0.4419,
-        "source_mode": "cpu-yolo",
-        "event_timestamp": "2026-12-03T10:47:08.848Z",
-        "created_at": "2026-12-03T10:47:08.85Z"
-      }
-    ],
-    "pagination": {
-      "page": 1,
-      "limit": 20,
-      "total": 3,
-      "totalPages": 1
-    }
-  }
-  ```
-
-### 9. `GET /api/stream/status`
-Queries MediaMTX's control API (`/v3/paths/get/traffic` and `traffic_annotated`) and returns live stream state:
-```json
-{
-  "path": "traffic",
-  "serverReachable": true,
-  "online": true,
-  "ready": true,
-  "annotatedReady": false,
-  "bytesReceived": 438068,
-  "readerCount": 1,
-  "rtspUrl": "rtsp://localhost:8554/traffic",
-  "hlsUrl": "http://localhost:8888/traffic/index.m3u8",
-  "statusMessage": "Live stream active"
-}
-```
+- `GET /api/analysis/worker-health` — Checks Python AI Worker reachability and model load state.
+- `GET /api/analysis/active` — Returns active/most-recent session state if any.
+- `POST /api/analysis/start` (`{ videoId, settings?: { confidenceThreshold, frameSkip, inputWidth, inputHeight, lineYRatio } }`) — Starts processing (`201 Created`, or `409 Conflict` if another session is active).
+- `POST /api/analysis/:sessionId/pause` — Pauses frame processing safely.
+- `POST /api/analysis/:sessionId/resume` — Resumes paused processing.
+- `POST /api/analysis/:sessionId/stop` — Stops processing and releases OpenCV/DB handles.
+- `GET /api/analysis/:sessionId/status` — Live progress, FPS, timeline, `currentlyTracked`, `uniqueTrackedIds`, `crossedCount`, `activeVehicles`, `recentEvents`.
+- `GET /api/analysis/:sessionId/stream` — Live annotated MJPEG stream (`multipart/x-mixed-replace`).
+- `GET /api/analysis/:sessionId/frame` — Latest annotated JPEG frame.
+- `GET /api/snapshots/:filename` — Serves captured per-event vehicle snapshot JPEGs safely (regex + path-containment validated).

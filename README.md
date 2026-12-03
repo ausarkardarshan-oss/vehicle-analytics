@@ -175,16 +175,20 @@ pip install -r .\ai-engine\requirements.txt
    docker compose up -d --build
    docker compose ps
    ```
-2. **Terminal 1** — Stream a sample traffic MP4 into MediaMTX:
+2. **Terminal 1 (for UI Video Upload & Analysis)** — Start the host-side Python AI Worker (`port 8001`):
+   ```powershell
+   .\scripts\start-ai-worker.ps1
+   ```
+3. **Optional (for Live RTSP/HLS Camera Stream)** — Stream a sample traffic MP4 into MediaMTX:
    ```powershell
    .\scripts\stream-sample.ps1 -VideoPath ".\sample-media\car-detection.mp4"
    ```
-3. **Terminal 2** — Run the CPU AI Engine (detects, tracks, classifies color, counts crossings, saves to PostgreSQL, and optionally publishes annotated video):
+4. Open the dark analytics dashboard at **[http://localhost:5173](http://localhost:5173)**, go to **Video Analysis**, upload an MP4/AVI/MOV file, adjust the virtual counting line if needed, and click **Run Analysis**.
+5. Run the automated end-to-end verification suite anytime:
    ```powershell
-   python .\ai-engine\cpu-pipeline\run_pipeline.py --show --publish-annotated
+   .\scripts\verify-e2e.ps1
    ```
-4. Open the dashboard at **[http://localhost:5173](http://localhost:5173)**.
-5. Shut down cleanly:
+6. Shut down cleanly:
    ```powershell
    docker compose down
    ```
@@ -196,24 +200,24 @@ pip install -r .\ai-engine\requirements.txt
 ## 8. Verified Runtime Snapshots & Testing
 
 All module test commands and verified results are documented in [docs/testing-and-checklist.md](docs/testing-and-checklist.md):
-- **Python AI Unit Tests:** `python -m unittest discover -s ai-engine\tests -v` → **12/12 passed**
-- **Backend API Tests:** `cd backend && npm test` → **3/3 passed**
-- **Frontend Production Build:** `cd frontend && npm run build` → **built cleanly**
-- **Containerized Stack:** `mediamtx`, `postgres`, `backend`, `frontend` → **all running & healthy**, verified `/api/health` (`200 OK`), `/api/analytics/summary` (`totalVehicles: 3`), and `http://localhost:5173/` (`HTTP 200`).
+- **Python AI Unit Tests:** `python -m unittest discover -s ai-engine\tests -v` → **15/15 passed** (`0.285s`)
+- **Backend API Tests:** `cd backend && npm test` → **6/6 passed** across 3 suites
+- **Frontend Production Build:** `cd frontend && npm run build` → **built cleanly** (`manualChunks`)
+- **Full End-to-End Integration (`.\scripts\verify-e2e.ps1`):** Uploaded `car-detection.mp4` (`10,187,200` bytes), verified invalid upload rejection (`HTTP 400`), Pause/Resume/Stop, and replayed all `1,192` frames to `Completed` (`uniqueTracked=59`, `crossed=37`: `33` Cars, `3` Buses, `1` Truck, AI Worker RAM `391.5 MB`), plus PostgreSQL `analysis_sessions` & `vehicle_events`, snapshot `HTTP 200`, and CSV export `HTTP 200`.
 
 ### Verified CV Pipeline Output Snapshots
 | Phase 2: YOLOv8n Detection | Phase 3: SORT Tracking |
 | :---: | :---: |
 | ![Phase 2 Detection](docs/screenshots/phase2_detection.jpg) | ![Phase 3 Tracking](docs/screenshots/phase3_tracking.jpg) |
-| **Phase 4: Color Estimation** | **Phase 5: Virtual Line Crossing** |
-| ![Phase 4 Color](docs/screenshots/phase4_color.jpg) | ![Phase 5 Line Crossing](docs/screenshots/phase5_line_crossing.jpg) |
+| **Phase 4: Color Estimation** | **Phase 6: Styled Labels & Multi-Class** |
+| ![Phase 4 Color](docs/screenshots/phase4_color.jpg) | ![Phase 6 Styled Labels](docs/screenshots/phase6_styled_labels.jpg) |
 
 ---
 
 ## 9. Known Limitations, DeepStream Status & Future Enhancements
 
 ### Known Limitations
-1. **CPU Throughput:** On an Intel Core i3-6006U CPU, YOLOv8n runs at ~2–12 FPS depending on resolution, `frame_skip`, and scene density; `frame_skip=2` and `imgsz=416` are used to keep CPU usage practical.
+1. **CPU Throughput:** On an Intel Core i3-6006U CPU, YOLOv8n runs at ~2–12 FPS depending on resolution, `frame_skip`, and scene density; `frame_skip=2` and `imgsz=480` are used to keep CPU usage practical.
 2. **Color Estimation:** OpenCV HSV color classification is an **estimate** affected by shadows, glare, camera white balance, and low-bitrate compression (documented in [docs/color-classification.md](docs/color-classification.md)).
 3. **Single-Camera Line Geometry:** Default configuration defines one virtual crossing line (`COUNT_LINE_Y_RATIO=0.60`); multi-lane/multi-camera deployments require per-camera configs.
 

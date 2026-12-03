@@ -11,11 +11,12 @@ import cv2
 
 from color_classifier import VehicleColorClassifier
 from config import PROJECT_ROOT, load_config
-from count_stream import draw_counting_overlay
 from db_writer import AsyncDatabaseWriter
 from detector import VehicleDetector
 from line_counter import VirtualLineCounter
+from overlay import draw_analytics_frame, format_vehicle_label
 from rtsp_publisher import RtspFramePublisher
+from snapshot_manager import SnapshotManager
 from stream_reader import StreamReader
 from tracker import SortTracker, TrackedVehicle
 
@@ -57,6 +58,7 @@ def main() -> int:
         iou_threshold=cfg.iou_threshold,
         imgsz=cfg.imgsz,
         cpu_threads=cfg.cpu_threads,
+        class_thresholds=cfg.class_thresholds,
     )
     tracker = SortTracker(
         max_age=cfg.track_max_age,
@@ -65,6 +67,7 @@ def main() -> int:
         max_history=cfg.track_max_history,
     )
     color_clf = VehicleColorClassifier()
+    snapshot_mgr = SnapshotManager()
     counter = VirtualLineCounter(
         line_p1_norm=cfg.line_p1,
         line_p2_norm=cfg.line_p2,
@@ -147,7 +150,16 @@ def main() -> int:
                 new_events = counter.update(tracks, track_colors)
                 if new_events:
                     flash_frames = 6
+                    track_map = {t.track_id: t for t in tracks}
                     for ev in new_events:
+                        trk = track_map.get(ev.tracking_id)
+                        if trk is not None:
+                            lbl = format_vehicle_label(
+                                ev.vehicle_type, ev.tracking_id, ev.vehicle_color, ev.confidence
+                            )
+                            ev.snapshot_filename = snapshot_mgr.save_vehicle_snapshot(
+                                resized, trk.bbox, session_id, ev.tracking_id, lbl
+                            )
                         logger.info("EVENT [session=%s]: %s", session_id, ev.to_dict())
                         if db_writer is not None:
                             db_writer.enqueue(ev)
@@ -157,7 +169,7 @@ def main() -> int:
 
             elapsed = max(time.perf_counter() - t_start, 1e-6)
             fps = frame_idx / elapsed
-            annotated = draw_counting_overlay(
+            annotated = draw_analytics_frame(
                 resized, tracks, track_colors, counter, fps, flash_frames
             )
 

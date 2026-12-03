@@ -15,10 +15,17 @@ class VehicleCrossingEvent:
     direction: str
     confidence: float
     event_timestamp: datetime
+    first_seen_at: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
+    snapshot_filename: Optional[str] = None
 
     def to_dict(self) -> dict:
         data = asdict(self)
         data["event_timestamp"] = self.event_timestamp.isoformat()
+        if self.first_seen_at is not None:
+            data["first_seen_at"] = self.first_seen_at.isoformat()
+        if self.last_seen_at is not None:
+            data["last_seen_at"] = self.last_seen_at.isoformat()
         return data
 
 
@@ -92,6 +99,8 @@ class VirtualLineCounter:
                     direction=direction,
                     confidence=round(float(trk.confidence), 4),
                     event_timestamp=ts,
+                    first_seen_at=trk.first_seen_at,
+                    last_seen_at=trk.last_seen_at,
                 )
             )
         return events

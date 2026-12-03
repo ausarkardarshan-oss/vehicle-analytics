@@ -1,8 +1,9 @@
 """Lightweight pure-NumPy SORT (Kalman Filter + Hungarian IoU) vehicle tracker."""
 
 from collections import Counter, deque
-from dataclasses import dataclass, field
-from typing import Deque, Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Deque, List, Optional, Tuple
 
 import numpy as np
 
@@ -18,6 +19,8 @@ class TrackedVehicle:
     centroid: Tuple[int, int]
     history: List[Tuple[int, int]]
     time_since_update: int
+    first_seen_at: datetime
+    last_seen_at: datetime
 
 
 def _bbox_to_z(bbox: Tuple[int, int, int, int]) -> np.ndarray:
@@ -185,6 +188,9 @@ class _KalmanBoxTrack:
         self.confidence = detection.confidence
         self._class_votes: Counter[str] = Counter({detection.vehicle_type: 1})
         self.history: Deque[Tuple[int, int]] = deque(maxlen=max_history)
+        now = datetime.now(timezone.utc)
+        self.first_seen_at: datetime = now
+        self.last_seen_at: datetime = now
         self._record_centroid(detection.bbox)
 
     def _record_centroid(self, bbox: Tuple[int, int, int, int]) -> None:
@@ -218,6 +224,7 @@ class _KalmanBoxTrack:
         self.hits += 1
         self.hit_streak += 1
         self.confidence = detection.confidence
+        self.last_seen_at = datetime.now(timezone.utc)
         self._class_votes[detection.vehicle_type] += 1
         self._record_centroid(detection.bbox)
 
@@ -237,13 +244,15 @@ class SortTracker:
         self,
         max_age: int = 8,
         min_hits: int = 2,
-        iou_threshold: float = 0.25,
+        iou_threshold: float = 0.20,
         max_history: int = 20,
+        max_centroid_distance: float = 65.0,
     ) -> None:
         self.max_age = max_age
         self.min_hits = min_hits
         self.iou_threshold = iou_threshold
         self.max_history = max_history
+        self.max_centroid_distance = max_centroid_distance
         self._tracks: List[_KalmanBoxTrack] = []
         self._next_id = 1
         self._frame_count = 0
@@ -315,6 +324,8 @@ class SortTracker:
                     centroid=(cx, cy),
                     history=list(trk.history),
                     time_since_update=trk.time_since_update,
+                    first_seen_at=trk.first_seen_at,
+                    last_seen_at=trk.last_seen_at,
                 )
             )
         return results
@@ -343,4 +354,28 @@ class SortTracker:
 
         unmatched_dets = [i for i in range(len(det_boxes)) if i not in matched_dets]
         unmatched_trks = [j for j in range(len(trk_boxes)) if j not in matched_trks]
+
+        # Secondary centroid-distance fallback to prevent duplicate IDs on fast-moving vehicles
+        if unmatched_dets and unmatched_trks and self.max_centroid_distance > 0:
+            det_centers = np.column_stack(
+                [(det_boxes[unmatched_dets, 0] + det_boxes[unmatched_dets, 2]) * 0.5,
+                 (det_boxes[unmatched_dets, 1] + det_boxes[unmatched_dets, 3]) * 0.5]
+            )
+            trk_centers = np.column_stack(
+                [(trk_boxes[unmatched_trks, 0] + trk_boxes[unmatched_trks, 2]) * 0.5,
+                 (trk_boxes[unmatched_trks, 1] + trk_boxes[unmatched_trks, 3]) * 0.5]
+            )
+            dist_mat = np.linalg.norm(det_centers[:, None, :] - trk_centers[None, :, :], axis=2)
+            r_ind, c_ind = _linear_sum_assignment(dist_mat)
+            for r, c in zip(r_ind, c_ind):
+                if dist_mat[r, c] <= self.max_centroid_distance:
+                    d_idx = unmatched_dets[int(r)]
+                    t_idx = unmatched_trks[int(c)]
+                    matched.append((d_idx, t_idx))
+                    matched_dets.add(d_idx)
+                    matched_trks.add(t_idx)
+
+            unmatched_dets = [i for i in range(len(det_boxes)) if i not in matched_dets]
+            unmatched_trks = [j for j in range(len(trk_boxes)) if j not in matched_trks]
+
         return matched, unmatched_dets, unmatched_trks

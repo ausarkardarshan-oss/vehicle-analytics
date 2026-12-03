@@ -12,6 +12,10 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number.parseInt(process.env.BACKEND_PORT || "5000", 10),
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:5173",
+  uploadDir: process.env.UPLOAD_DIR || path.join(projectRoot, "data", "uploads"),
+  snapshotDir: process.env.SNAPSHOT_DIR || path.join(projectRoot, "data", "snapshots"),
+  maxUploadMb: Number.parseInt(process.env.MAX_UPLOAD_MB || "150", 10),
+  aiWorkerUrl: process.env.AI_WORKER_URL || "http://localhost:8001",
   pg: {
     host: process.env.POSTGRES_HOST || "localhost",
     port: Number.parseInt(process.env.POSTGRES_PORT || "5432", 10),

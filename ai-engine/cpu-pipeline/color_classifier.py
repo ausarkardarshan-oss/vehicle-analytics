@@ -2,8 +2,8 @@
 
 Note:
     Color classification from compressed video frames is an estimate and may be
-    affected by ambient lighting, shadows, specular glare, white balance, and
-    video compression quality.
+    affected by ambient lighting, shadows, specular glare, night conditions,
+    white balance, and video compression quality. It is not guaranteed ground truth.
 """
 
 from collections import Counter, defaultdict, deque
@@ -15,12 +15,13 @@ import numpy as np
 VALID_COLORS = (
     "White",
     "Black",
-    "Silver",
     "Gray",
+    "Silver",
     "Red",
     "Blue",
     "Green",
     "Yellow",
+    "Brown",
     "Other",
 )
 
@@ -33,8 +34,8 @@ class VehicleColorClassifier:
         crop_margin_x: float = 0.22,
         crop_margin_y: float = 0.20,
         min_chromatic_ratio: float = 0.22,
-        chromatic_sat_threshold: int = 58,
-        chromatic_val_threshold: int = 45,
+        chromatic_sat_threshold: int = 52,
+        chromatic_val_threshold: int = 40,
         smoothing_window: int = 12,
     ) -> None:
         self.crop_margin_x = crop_margin_x
@@ -73,7 +74,6 @@ class VehicleColorClassifier:
         if roi_bgr.size == 0:
             return "Other"
 
-        # Downscale large crops for consistent speed and mild noise smoothing
         roi = cv2.resize(roi_bgr, (32, 32), interpolation=cv2.INTER_AREA)
         roi = cv2.GaussianBlur(roi, (3, 3), 0)
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
@@ -88,18 +88,19 @@ class VehicleColorClassifier:
         chromatic_ratio = float(np.mean(chromatic_mask))
 
         if chromatic_ratio >= self.min_chromatic_ratio:
-            return self._classify_chromatic_hues(h_ch[chromatic_mask])
+            return self._classify_chromatic_hues(h_ch[chromatic_mask], v_ch[chromatic_mask])
 
         return self._classify_achromatic(v_ch[~chromatic_mask] if np.any(~chromatic_mask) else v_ch)
 
-    def _classify_chromatic_hues(self, hues: np.ndarray) -> str:
-        """Map dominant OpenCV HSV hue (0..179) to standardized chromatic color."""
+    def _classify_chromatic_hues(self, hues: np.ndarray, values: np.ndarray) -> str:
+        """Map dominant OpenCV HSV hue (0..179) & value to standardized chromatic color."""
         if hues.size == 0:
             return "Other"
 
         counts = {
-            "Red": int(np.sum((hues <= 10) | (hues >= 165))),
-            "Yellow": int(np.sum((hues >= 18) & (hues <= 34))),
+            "Red": int(np.sum((hues <= 7) | (hues >= 165))),
+            "Brown": int(np.sum((hues >= 8) & (hues <= 21) & (values < 165))),
+            "Yellow": int(np.sum((hues >= 18) & (hues <= 34) & (values >= 155))),
             "Green": int(np.sum((hues >= 35) & (hues <= 85))),
             "Blue": int(np.sum((hues >= 95) & (hues <= 135))),
         }
@@ -113,7 +114,6 @@ class VehicleColorClassifier:
         if values.size == 0:
             return "Other"
 
-        # Use 70th percentile so dark windshields/grilles do not overpower bright paint
         v_ref = float(np.percentile(values, 70))
         if v_ref >= 195.0:
             return "White"

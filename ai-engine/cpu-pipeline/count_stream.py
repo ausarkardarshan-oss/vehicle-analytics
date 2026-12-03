@@ -13,6 +13,7 @@ from color_classifier import VehicleColorClassifier
 from config import PROJECT_ROOT, load_config
 from detector import VehicleDetector
 from line_counter import VehicleCrossingEvent, VirtualLineCounter
+from overlay import draw_analytics_frame
 from stream_reader import StreamReader
 from tracker import SortTracker, TrackedVehicle
 
@@ -197,7 +198,7 @@ def main() -> int:
 
             elapsed = max(time.perf_counter() - t_start, 1e-6)
             fps = frame_idx / elapsed
-            annotated = draw_counting_overlay(
+            annotated = draw_analytics_frame(
                 resized, tracks, track_colors, counter, fps, flash_frames
             )
 

@@ -28,6 +28,7 @@ class TestVehicleColorClassifier(unittest.TestCase):
             "Gray": (100, 100, 100),
             "Black": (25, 25, 25),
             "Red": (30, 30, 210),
+            "Brown": (35, 65, 115),
             "Blue": (210, 80, 30),
             "Green": (40, 175, 45),
             "Yellow": (30, 215, 225),

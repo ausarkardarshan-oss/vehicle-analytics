@@ -41,9 +41,21 @@ function createMockAnalyticsService() {
     async getDailyAnalytics() {
       return [{ date: "2026-12-03", total: 4, incoming: 2, outgoing: 2 }];
     },
+    async getHourlyAnalytics() {
+      return [{ hour: "2026-12-03 10:00", total: 4, incoming: 2, outgoing: 2 }];
+    },
     async getRecentEvents({ page, limit }) {
       return {
         events: [{ id: 1, tracking_id: 1, vehicle_type: "Car", vehicle_color: "White" }],
+        pagination: { page, limit, total: 1, totalPages: 1 },
+      };
+    },
+    async exportEventsCsv() {
+      return '"id","tracking_id","vehicle_type"\r\n"1","1","Car"';
+    },
+    async getSessions({ page, limit }) {
+      return {
+        sessions: [{ session_id: "sess-1", total_vehicles: 4, cars: 3, two_wheelers: 0 }],
         pagination: { page, limit, total: 1, totalPages: 1 },
       };
     },
@@ -95,6 +107,11 @@ describe("Vehicle Analytics Backend API", () => {
       assert.equal(streamRes.status, 200);
       const stream = await streamRes.json();
       assert.equal(stream.ready, true);
+
+      const hourlyRes = await fetch(`${baseUrl}/api/analytics/hourly`);
+      assert.equal(hourlyRes.status, 200);
+      const hourly = await hourlyRes.json();
+      assert.equal(hourly.items[0].total, 4);
     });
   });
 
@@ -113,6 +130,17 @@ describe("Vehicle Analytics Backend API", () => {
       assert.equal(okEvents.status, 200);
       const body = await okEvents.json();
       assert.equal(body.pagination.limit, 10);
+
+      const csvRes = await fetch(`${baseUrl}/api/events/export?vehicleType=Car`);
+      assert.equal(csvRes.status, 200);
+      assert.match(csvRes.headers.get("content-type") || "", /text\/csv/i);
+      const csvText = await csvRes.text();
+      assert.match(csvText, /tracking_id/);
+
+      const sessRes = await fetch(`${baseUrl}/api/sessions?page=1&limit=10`);
+      assert.equal(sessRes.status, 200);
+      const sessJson = await sessRes.json();
+      assert.equal(sessJson.sessions[0].session_id, "sess-1");
     });
   });
 });

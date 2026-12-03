@@ -8,7 +8,7 @@ Because the local development machine has no NVIDIA GPU, color estimation is imp
 1. **Inner ROI Cropping (`extract_inner_roi`):** Trims `22%` horizontally and `20%` vertically from the outer YOLO bounding box to exclude surrounding road asphalt, lane markings, and under-car shadows.
 2. **Preprocessing:** Resizes the cropped ROI to `32x32` and applies a `3x3` Gaussian blur to reduce H.264 compression artifacts.
 3. **HSV Color-Space Analysis:**
-   - **Chromatic vs. Achromatic separation:** Pixels with `Saturation >= 58` and `Value >= 45` are treated as chromatic. If at least `22%` of ROI pixels are chromatic, the dominant Hue (`0..179` in OpenCV HSV) maps to `Red`, `Yellow`, `Green`, `Blue`, or `Other`.
+   - **Chromatic vs. Achromatic separation:** Pixels with `Saturation >= 52` and `Value >= 40` are treated as chromatic. If at least `22%` of ROI pixels are chromatic, the dominant Hue (`0..179` in OpenCV HSV) and Value map to `Red`, `Brown`, `Yellow`, `Green`, `Blue`, or `Other`.
    - **Achromatic brightness mapping:** Otherwise, the 70th-percentile Value (`V`) classifies `White` (`>= 195`), `Silver` (`135–194`), `Gray` (`65–134`), or `Black` (`< 65`), preventing dark windshields from overpowering light paintwork.
 4. **Temporal Smoothing (`classify_track`):** Maintains a sliding window of up to 12 color estimates per tracking ID and selects the majority vote.
 

@@ -1,7 +1,7 @@
 import { EventsTable } from "../components/EventsTable";
 import { FilterBar } from "../components/FilterBar";
 
-export function EventsPage({
+export function HistoryPage({
   filters,
   onFiltersChange,
   onResetFilters,
@@ -18,8 +18,21 @@ export function EventsPage({
         loading={loading}
         page={page}
         onPageChange={onPageChange}
-        title="Vehicle Crossing Event Log"
+        filters={apiFiltersFromProps(filters)}
+        title="Detection History"
       />
     </div>
   );
+}
+
+function apiFiltersFromProps(filters = {}) {
+  return {
+    trackingId: filters.trackingId,
+    startDate: filters.startDate,
+    endDate: filters.endDate,
+    vehicleType: filters.vehicleType,
+    vehicleColor: filters.vehicleColor,
+    direction: filters.direction,
+    sortOrder: filters.sortOrder,
+  };
 }

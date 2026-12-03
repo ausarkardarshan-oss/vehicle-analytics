@@ -3,11 +3,14 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 
 import { Sidebar } from "./components/Sidebar";
 import { useAnalytics } from "./hooks/useAnalytics";
-import { EventsPage } from "./pages/EventsPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import { StreamPage } from "./pages/StreamPage";
+import { SessionHistoryPage } from "./pages/SessionHistoryPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { VideoAnalysisPage } from "./pages/VideoAnalysisPage";
 
 const INITIAL_FILTERS = {
+  trackingId: "",
   startDateInput: "",
   endDateInput: "",
   startDate: "",
@@ -15,6 +18,16 @@ const INITIAL_FILTERS = {
   vehicleType: "",
   vehicleColor: "",
   direction: "",
+  sortOrder: "desc",
+};
+
+const DEFAULT_SETTINGS = {
+  confidenceThreshold: 0.35,
+  frameSkip: 2,
+  inputWidth: 640,
+  inputHeight: 360,
+  lineYRatio: 0.6,
+  alertsEnabled: true,
 };
 
 export default function App() {
@@ -22,19 +35,23 @@ export default function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [liveSession, setLiveSession] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
   const apiFilters = useMemo(
     () => ({
+      trackingId: filters.trackingId,
       startDate: filters.startDate,
       endDate: filters.endDate,
       vehicleType: filters.vehicleType,
       vehicleColor: filters.vehicleColor,
       direction: filters.direction,
+      sortOrder: filters.sortOrder,
     }),
     [filters]
   );
 
-  const { summary, daily, eventsData, streamStatus, loading, error, lastUpdated, refresh } =
+  const { summary, daily, hourly, eventsData, streamStatus, loading, error, lastUpdated, refresh } =
     useAnalytics(apiFilters, page, 10, autoRefresh ? 5000 : 0);
 
   const handleFiltersChange = (next) => {
@@ -56,7 +73,7 @@ export default function App() {
           <div>
             <h1>Real-Time Vehicle Analytics</h1>
             <p className="muted-sm">
-              PostgreSQL-backed detection, tracking, color estimation &amp; line-crossing counts
+              AI-powered detection, tracking, color estimation &amp; PostgreSQL traffic analytics
             </p>
           </div>
 
@@ -94,15 +111,24 @@ export default function App() {
               onResetFilters={handleResetFilters}
               summary={summary}
               daily={daily}
+              hourly={hourly}
               eventsData={eventsData}
-              streamStatus={streamStatus}
               loading={loading}
               page={page}
               onPageChange={setPage}
+              currentlyTracked={liveSession?.currentlyTracked ?? 0}
             />
           )}
-          {activeTab === "events" && (
-            <EventsPage
+          {activeTab === "analysis" && (
+            <VideoAnalysisPage
+              streamStatus={streamStatus}
+              settings={settings}
+              onSettingsChange={setSettings}
+              onLiveSessionChange={setLiveSession}
+            />
+          )}
+          {activeTab === "history" && (
+            <HistoryPage
               filters={filters}
               onFiltersChange={handleFiltersChange}
               onResetFilters={handleResetFilters}
@@ -112,7 +138,14 @@ export default function App() {
               onPageChange={setPage}
             />
           )}
-          {activeTab === "stream" && <StreamPage streamStatus={streamStatus} />}
+          {activeTab === "sessions" && <SessionHistoryPage />}
+          {activeTab === "settings" && (
+            <SettingsPage
+              settings={settings}
+              onChange={setSettings}
+              onReset={() => setSettings(DEFAULT_SETTINGS)}
+            />
+          )}
         </main>
       </div>
     </div>

@@ -1,9 +1,19 @@
-import { Activity, Car, ListOrdered, Radio, Video } from "lucide-react";
+import {
+  Activity,
+  Car,
+  Film,
+  History,
+  ListOrdered,
+  Radio,
+  Settings,
+} from "lucide-react";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: Activity },
-  { id: "events", label: "Vehicle Events", icon: ListOrdered },
-  { id: "stream", label: "Live Stream", icon: Video },
+  { id: "analysis", label: "Video Analysis", icon: Film },
+  { id: "history", label: "Detection History", icon: ListOrdered },
+  { id: "sessions", label: "Session History", icon: History },
+  { id: "settings", label: "Settings", icon: Settings },
 ];
 
 export function Sidebar({ activeTab, onSelectTab, streamStatus }) {
@@ -17,7 +27,7 @@ export function Sidebar({ activeTab, onSelectTab, streamStatus }) {
         </div>
         <div>
           <div className="brand-title">Vehicle Analytics</div>
-          <div className="brand-sub">CPU Pipeline Monitor</div>
+          <div className="brand-sub">AI Monitoring Platform</div>
         </div>
       </div>
 
@@ -38,9 +48,9 @@ export function Sidebar({ activeTab, onSelectTab, streamStatus }) {
       <div className="sidebar-footer">
         <div className="stream-pill">
           <Radio size={14} className={isLive ? "text-green" : "text-muted"} />
-          <span>{isLive ? "Stream Online" : "Stream Standby"}</span>
+          <span>{isLive ? "RTSP Stream Online" : "RTSP Standby"}</span>
         </div>
-        <div className="engine-note">Mode: OpenCV + YOLOv8 (CPU)</div>
+        <div className="engine-note">Engine: OpenCV + YOLOv8 (CPU)</div>
       </div>
     </aside>
   );

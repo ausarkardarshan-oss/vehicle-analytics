@@ -21,10 +21,41 @@ INSERT INTO vehicle_events (
     direction,
     confidence,
     source_mode,
+    first_seen_at,
+    last_seen_at,
+    snapshot_filename,
     event_timestamp
 )
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (session_id, tracking_id, direction) DO NOTHING;
+"""
+
+UPSERT_SESSION_SQL = """
+INSERT INTO analysis_sessions (
+    session_id,
+    video_id,
+    video_filename,
+    source_mode,
+    status,
+    duration_sec,
+    total_frames,
+    processed_frames,
+    unique_tracked_ids,
+    crossed_count,
+    started_at,
+    ended_at,
+    error_message
+)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (session_id) DO UPDATE SET
+    status = EXCLUDED.status,
+    duration_sec = EXCLUDED.duration_sec,
+    total_frames = EXCLUDED.total_frames,
+    processed_frames = EXCLUDED.processed_frames,
+    unique_tracked_ids = EXCLUDED.unique_tracked_ids,
+    crossed_count = EXCLUDED.crossed_count,
+    ended_at = EXCLUDED.ended_at,
+    error_message = EXCLUDED.error_message;
 """
 
 
@@ -115,6 +146,9 @@ class AsyncDatabaseWriter:
                             event.direction,
                             round(float(event.confidence), 4),
                             self.source_mode,
+                            event.first_seen_at,
+                            event.last_seen_at,
+                            event.snapshot_filename,
                             event.event_timestamp,
                         ),
                     )
@@ -158,3 +192,32 @@ class AsyncDatabaseWriter:
             self.inserted_count,
             self.failed_count,
         )
+
+
+def persist_session_record(dsn: str, session_data: dict, source_mode: str = "cpu-yolo") -> bool:
+    """Persist or update an analysis_sessions summary row safely."""
+    try:
+        with psycopg.connect(dsn, autocommit=True) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    UPSERT_SESSION_SQL,
+                    (
+                        session_data.get("sessionId"),
+                        session_data.get("videoId"),
+                        session_data.get("videoFilename"),
+                        source_mode,
+                        session_data.get("status", "Completed"),
+                        float(session_data.get("durationSec") or 0.0),
+                        int(session_data.get("totalFrames") or 0),
+                        int(session_data.get("processedFrames") or 0),
+                        int(session_data.get("uniqueTrackedIds") or 0),
+                        int(session_data.get("crossedCount") or 0),
+                        session_data.get("startedAt"),
+                        session_data.get("endedAt"),
+                        session_data.get("error"),
+                    ),
+                )
+        return True
+    except Exception as exc:
+        logger.warning("Failed to persist analysis_sessions row: %s", exc)
+        return False

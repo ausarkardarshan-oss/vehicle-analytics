@@ -14,11 +14,20 @@ processing:
 
 detection:
   model_path: "ai-engine/models/yolov8n.pt"
-  imgsz: 416             # Small inference size for CPU speed
-  confidence_threshold: 0.40
+  imgsz: 480             # Balanced CPU resolution for detecting smaller two-wheelers
+  confidence_threshold: 0.35
   iou_threshold: 0.45
+  # Per-class minimum confidence (lower for smaller motorcycles/bicycles)
+  class_thresholds:
+    Bicycle: 0.22
+    Motorcycle: 0.22
+    Car: 0.35
+    Bus: 0.38
+    Truck: 0.38
   # COCO class ID -> standardized vehicle category
+  # Note: COCO 'motorcycle' (3) covers both motorcycles and scooters.
   vehicle_classes:
+    1: "Bicycle"
     2: "Car"
     3: "Motorcycle"
     5: "Bus"

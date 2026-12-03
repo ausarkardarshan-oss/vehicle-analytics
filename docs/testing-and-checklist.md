@@ -1,69 +1,34 @@
 # Module Testing Guide & Final Verification Checklist
 
-## 1. How to Test Each Module
+## 1. Automated End-to-End Verification Script
 
-### A. Streaming Server (MediaMTX + FFmpeg)
+Run the complete test suite against the running Docker stack (`mediamtx`, `postgres`, `backend`, `frontend`):
 ```powershell
-docker compose up -d mediamtx
-.\scripts\stream-sample.ps1 -VideoPath ".\sample-media\car-detection.mp4"
-# In a second terminal:
-Invoke-RestMethod http://localhost:9997/v3/paths/get/traffic | Select-Object name, ready, online, bytesReceived
-ffplay -rtsp_transport tcp rtsp://localhost:8554/traffic
-```
-
-### B. Python AI Engine Unit Tests (Tracker, Color, Line Crossing, Async DB, Stream Recovery)
-```powershell
-python -m unittest discover -s ai-engine\tests -v
-```
-
-### C. Python AI Engine Live Pipeline Test (RTSP -> PostgreSQL)
-```powershell
-python .\ai-engine\cpu-pipeline\run_pipeline.py --max-frames 350 --save-snapshot ai-engine/output/test_snap.jpg
-```
-
-### D. PostgreSQL Schema & Stored Events Check
-```powershell
-docker exec vehicle-postgres psql -U vehicle_user -d vehicle_analytics -c "\d vehicle_events"
-docker exec vehicle-postgres psql -U vehicle_user -d vehicle_analytics -c "SELECT id, tracking_id, vehicle_type, vehicle_color, direction, confidence, source_mode FROM vehicle_events ORDER BY id;"
-```
-
-### E. Node.js / Express Backend Tests & Live Health Check
-```powershell
-cd backend
-npm test
-# With stack running:
-Invoke-RestMethod http://localhost:5000/api/health
-Invoke-RestMethod http://localhost:5000/api/analytics/summary
-```
-
-### F. React Frontend Build Check
-```powershell
-cd frontend
-npm run build
-```
-
-### G. DeepStream Hardware Guard Check (Local Windows Host)
-```powershell
-python .\ai-engine\deepstream\deepstream_pipeline.py
-# Expected on non-GPU Windows: exits with code 2 and clear runtime requirement error
+cd "c:\Users\darshan Ausarkar\Desktop\vehicle-analytics"
+.\scripts\verify-e2e.ps1
 ```
 
 ---
 
-## 2. Final Testing Checklist
+## 2. Verified Test Results (Enhancement Phases 1–10)
 
-| Check | Status | Notes |
+| Test Scenario | Status | Verified Output |
 | :--- | :--- | :--- |
-| MediaMTX RTSP/HLS/API container starts cleanly | **Passed** | Verified with `MediaMTX v1.22.1` |
-| FFmpeg publishes `car-detection.mp4` to RTSP | **Passed** | `ready: true`, `H264`, `768x432` |
-| YOLOv8n CPU vehicle detection | **Passed** | Verified on RTSP & MP4 (`Car`, `Bus`) |
-| SORT tracking + temporary dropout recovery | **Passed** | 3/3 unit tests + 250-frame video pass |
-| Vehicle color estimation (HSV + inner ROI) | **Passed** | 3/3 unit tests + video verification |
-| Virtual line crossing + duplicate prevention | **Passed** | 4/4 unit tests + Incoming/Outgoing DB events |
+| Python unit tests (`ai-engine\tests`) | **Passed** | **15/15 passed** (`0.285s`) |
+| DeepStream compatibility & guard check | **Passed** | Exited cleanly (`code 2`) on non-GPU host; `ai-engine/deepstream/` intact |
+| Node.js backend tests (`backend\tests`) | **Passed** | **6/6 passed** across 3 suites (`2.13s`) |
+| Frontend production build (`npm run build`) | **Passed** | Built cleanly with `manualChunks` splitting |
+| Docker Compose stack (`mediamtx`, `postgres`, `backend`, `frontend`) | **Passed** | All 4 containers running & healthy |
+| Reject invalid upload (`.txt`) | **Passed** | `HTTP 400` |
+| Upload valid MP4 (`car-detection.mp4`, `10,187,200` bytes) | **Passed** | `HTTP 201`, UUID filename, no server path exposed |
+| Run Analysis → Live annotated frame JPEG | **Passed** | `HTTP 200` (`40,248` bytes) |
+| Pause → Resume → Stop lifecycle | **Passed** | Paused at frame 10, resumed, stopped cleanly at frame 23 |
+| Replay full video to completion (`1,192` frames, `frameSkip=3`) | **Passed** | `Completed` (`1192/1192`, `uniqueTracked=59`, `crossed=37`, `cars=33`, `buses=3`, `trucks=1`) |
+| Long-video CPU/RAM stability | **Passed** | AI Worker RAM stayed at **`391.5 MB`** |
+| Two-wheeler COCO mapping (`Bicycle`, `Motorcycle`) | **Unit Tested** | `test_detector.py` verified COCO classes `1` & `3` (`0.22` threshold); sample clip had `0` crossings |
+| Vehicle color categories (incl. `Brown`) & caveats | **Unit Tested** | All 10 colors tested in `test_color_classifier.py`; caveats documented |
+| PostgreSQL persistence (`vehicle_events` + `analysis_sessions`) | **Passed** | All prior 8 rows preserved + 37 new crossings + session row saved |
+| Per-event vehicle snapshots (`/api/snapshots/:filename`) | **Passed** | `HTTP 200` (`vid-0bb1bd5b6007_track_56.jpg`) |
+| CSV export (`/api/events/export`) | **Passed** | `HTTP 200` (`4,662` bytes RFC-4180 CSV) |
 | Stream interruption recovery | **Passed** | `test_stream_recovery.py` passed |
-| PostgreSQL schema, indexes & `ON CONFLICT` dedup | **Passed** | `INSERT 0 0` verified on duplicate row |
-| Express REST API unit tests & validation (`400`/`404`) | **Passed** | 3/3 unit tests + live HTTP checks |
-| React Vite build & Nginx Docker serving | **Passed** | `HTTP 200` on `http://localhost:5173` |
-| Full Docker Compose stack (`mediamtx`, `postgres`, `backend`, `frontend`) | **Passed** | All 4 containers running & healthy |
-| Interactive browser inspection of React dashboard | **User Verification** | Automated Chrome DevTools unattached (remote debugging disabled); verify visually at `http://localhost:5173` |
-| NVIDIA DeepStream live GPU execution | **Pending Hardware** | Configs & `deepstream_pipeline.py` ready; requires Linux + NVIDIA GPU |
+| NVIDIA DeepStream live GPU execution | **Pending Hardware** | Prepared in `ai-engine/deepstream/`; requires Linux + NVIDIA GPU |

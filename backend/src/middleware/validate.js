@@ -1,4 +1,4 @@
-const ALLOWED_TYPES = new Set(["Car", "Motorcycle", "Bus", "Truck", "Other"]);
+const ALLOWED_TYPES = new Set(["Car", "Motorcycle", "Bicycle", "Bus", "Truck", "Other"]);
 const ALLOWED_COLORS = new Set([
   "White",
   "Black",
@@ -8,6 +8,7 @@ const ALLOWED_COLORS = new Set([
   "Blue",
   "Green",
   "Yellow",
+  "Brown",
   "Other",
 ]);
 const ALLOWED_DIRECTIONS = new Set(["Incoming", "Outgoing"]);
@@ -24,7 +25,7 @@ function parseOptionalIsoDate(raw, fieldName) {
 }
 
 export function validateAnalyticsQuery(req, res, next) {
-  const { startDate, endDate, vehicleType, vehicleColor, direction } = req.query;
+  const { startDate, endDate, vehicleType, vehicleColor, direction, trackingId, sortOrder } = req.query;
 
   const parsedStart = parseOptionalIsoDate(startDate, "startDate");
   if (parsedStart.error) {
@@ -62,12 +63,31 @@ export function validateAnalyticsQuery(req, res, next) {
     });
   }
 
+  let parsedTrackingId;
+  if (trackingId !== undefined && trackingId !== "") {
+    parsedTrackingId = Number.parseInt(String(trackingId), 10);
+    if (!Number.isInteger(parsedTrackingId) || parsedTrackingId < 0) {
+      return res.status(400).json({ error: "Invalid trackingId: must be a non-negative integer." });
+    }
+  }
+
+  let normalizedSortOrder = "desc";
+  if (sortOrder !== undefined && sortOrder !== "") {
+    const lower = String(sortOrder).toLowerCase();
+    if (lower !== "asc" && lower !== "desc") {
+      return res.status(400).json({ error: "Invalid sortOrder. Allowed: asc, desc" });
+    }
+    normalizedSortOrder = lower;
+  }
+
   req.validatedFilters = {
     startDate: parsedStart.value,
     endDate: parsedEnd.value,
     vehicleType: vehicleType ? String(vehicleType) : undefined,
     vehicleColor: vehicleColor ? String(vehicleColor) : undefined,
     direction: direction ? String(direction) : undefined,
+    trackingId: parsedTrackingId,
+    sortOrder: normalizedSortOrder,
   };
 
   return next();

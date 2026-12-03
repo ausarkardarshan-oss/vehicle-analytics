@@ -1,4 +1,7 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { analyticsApi } from "../services/api";
+import { VehicleDetailsPanel } from "./VehicleDetailsPanel";
 
 const COLOR_DOT_HEX = {
   White: "#f8fafc",
@@ -9,10 +12,19 @@ const COLOR_DOT_HEX = {
   Blue: "#3b82f6",
   Green: "#22c55e",
   Yellow: "#eab308",
+  Brown: "#a16207",
   Other: "#a855f7",
 };
 
-export function EventsTable({ eventsData, loading, page, onPageChange, title = "Recent Vehicle Events" }) {
+export function EventsTable({
+  eventsData,
+  loading,
+  page,
+  onPageChange,
+  filters = {},
+  title = "Recent Detection Activity",
+}) {
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const events = eventsData?.events || [];
   const pagination = eventsData?.pagination || { page: 1, total: 0, totalPages: 1 };
 
@@ -21,9 +33,20 @@ export function EventsTable({ eventsData, loading, page, onPageChange, title = "
       <div className="table-header">
         <div>
           <h3>{title}</h3>
-          <span className="muted-sm">{pagination.total} recorded crossing events</span>
+          <span className="muted-sm">
+            {pagination.total} recorded crossing events (click a row to inspect details)
+          </span>
         </div>
         <div className="pagination">
+          <a
+            href={analyticsApi.getExportCsvUrl(filters)}
+            download="vehicle-events.csv"
+            className="btn-secondary"
+            style={{ textDecoration: "none" }}
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </a>
           <button
             type="button"
             className="btn-icon"
@@ -57,21 +80,23 @@ export function EventsTable({ eventsData, loading, page, onPageChange, title = "
           <table>
             <thead>
               <tr>
-                <th>ID</th>
                 <th>Track ID</th>
-                <th>Type</th>
+                <th>Vehicle Type</th>
                 <th>Est. Color</th>
-                <th>Direction</th>
                 <th>Confidence</th>
-                <th>Source</th>
-                <th>Timestamp</th>
+                <th>Detection Time</th>
+                <th>Direction</th>
+                <th>Event Status</th>
               </tr>
             </thead>
             <tbody>
               {events.map((ev) => (
-                <tr key={ev.id}>
-                  <td>#{ev.id}</td>
-                  <td>{ev.tracking_id}</td>
+                <tr
+                  key={ev.id}
+                  className={selectedEvent?.id === ev.id ? "selected-row" : ""}
+                  onClick={() => setSelectedEvent(ev)}
+                >
+                  <td>#{ev.tracking_id}</td>
                   <td>
                     <span className="badge badge-type">{ev.vehicle_type}</span>
                   </td>
@@ -84,6 +109,8 @@ export function EventsTable({ eventsData, loading, page, onPageChange, title = "
                       {ev.vehicle_color}
                     </span>
                   </td>
+                  <td>{(Number(ev.confidence) * 100).toFixed(1)}%</td>
+                  <td className="muted-sm">{new Date(ev.event_timestamp).toLocaleString()}</td>
                   <td>
                     <span
                       className={`badge ${
@@ -93,15 +120,17 @@ export function EventsTable({ eventsData, loading, page, onPageChange, title = "
                       {ev.direction}
                     </span>
                   </td>
-                  <td>{(Number(ev.confidence) * 100).toFixed(1)}%</td>
-                  <td className="muted-sm">{ev.source_mode}</td>
-                  <td className="muted-sm">{new Date(ev.event_timestamp).toLocaleString()}</td>
+                  <td>
+                    <span className="badge badge-status">Crossed ({ev.source_mode})</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <VehicleDetailsPanel vehicle={selectedEvent} onClose={() => setSelectedEvent(null)} />
     </section>
   );
 }

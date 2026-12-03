@@ -27,11 +27,26 @@ class PipelineConfig:
     cpu_threads: int = 2
 
     model_path: str = str(PROJECT_ROOT / "ai-engine" / "models" / "yolov8n.pt")
-    imgsz: int = 416
-    confidence_threshold: float = 0.40
+    imgsz: int = 480
+    confidence_threshold: float = 0.35
     iou_threshold: float = 0.45
     vehicle_classes: Dict[int, str] = field(
-        default_factory=lambda: {2: "Car", 3: "Motorcycle", 5: "Bus", 7: "Truck"}
+        default_factory=lambda: {
+            1: "Bicycle",
+            2: "Car",
+            3: "Motorcycle",
+            5: "Bus",
+            7: "Truck",
+        }
+    )
+    class_thresholds: Dict[str, float] = field(
+        default_factory=lambda: {
+            "Bicycle": 0.28,
+            "Motorcycle": 0.28,
+            "Car": 0.35,
+            "Bus": 0.38,
+            "Truck": 0.38,
+        }
     )
 
     track_max_age: int = 8
@@ -86,8 +101,17 @@ def load_config(config_path: Path | None = None) -> PipelineConfig:
         else:
             model_path = PROJECT_ROOT / model_path
 
-    raw_classes = det_cfg.get("vehicle_classes", {2: "Car", 3: "Motorcycle", 5: "Bus", 7: "Truck"})
+    raw_classes = det_cfg.get(
+        "vehicle_classes",
+        {1: "Bicycle", 2: "Car", 3: "Motorcycle", 5: "Bus", 7: "Truck"},
+    )
     vehicle_classes = {int(k): str(v) for k, v in raw_classes.items()}
+
+    raw_cls_thresh = det_cfg.get(
+        "class_thresholds",
+        {"Bicycle": 0.28, "Motorcycle": 0.28, "Car": 0.35, "Bus": 0.38, "Truck": 0.38},
+    )
+    class_thresholds = {str(k): float(v) for k, v in raw_cls_thresh.items()}
 
     return PipelineConfig(
         rtsp_url=os.getenv("RTSP_URL", stream_cfg.get("rtsp_url", "rtsp://localhost:8554/traffic")),
@@ -100,12 +124,13 @@ def load_config(config_path: Path | None = None) -> PipelineConfig:
         frame_skip=max(1, int(os.getenv("FRAME_SKIP", proc_cfg.get("frame_skip", 2)))),
         cpu_threads=max(1, int(proc_cfg.get("cpu_threads", 2))),
         model_path=str(model_path),
-        imgsz=int(det_cfg.get("imgsz", 416)),
+        imgsz=int(det_cfg.get("imgsz", 480)),
         confidence_threshold=float(
-            os.getenv("CONFIDENCE_THRESHOLD", det_cfg.get("confidence_threshold", 0.40))
+            os.getenv("CONFIDENCE_THRESHOLD", det_cfg.get("confidence_threshold", 0.35))
         ),
         iou_threshold=float(det_cfg.get("iou_threshold", 0.45)),
         vehicle_classes=vehicle_classes,
+        class_thresholds=class_thresholds,
         track_max_age=int(trk_cfg.get("max_age", 8)),
         track_min_hits=int(trk_cfg.get("min_hits", 2)),
         track_iou_threshold=float(trk_cfg.get("iou_threshold", 0.25)),

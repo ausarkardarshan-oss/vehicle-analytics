@@ -56,6 +56,9 @@ class TestAsyncDatabaseWriter(unittest.TestCase):
             direction="Incoming",
             confidence=0.875,
             event_timestamp=datetime(2026, 12, 3, 10, 0, 0, tzinfo=timezone.utc),
+            first_seen_at=datetime(2026, 12, 3, 9, 59, 55, tzinfo=timezone.utc),
+            last_seen_at=datetime(2026, 12, 3, 10, 0, 0, tzinfo=timezone.utc),
+            snapshot_filename="sess-test-1_track_12.jpg",
         )
         self.assertTrue(writer.enqueue(ev))
         writer.close(timeout=3.0)
@@ -73,6 +76,7 @@ class TestAsyncDatabaseWriter(unittest.TestCase):
         self.assertEqual(params[4], "Incoming")
         self.assertEqual(params[5], 0.875)
         self.assertEqual(params[6], "cpu-yolo")
+        self.assertEqual(params[9], "sess-test-1_track_12.jpg")
 
 
 if __name__ == "__main__":

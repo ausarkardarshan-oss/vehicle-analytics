@@ -11,7 +11,10 @@ export function createAnalyticsRoutes(controller) {
   router.get("/analytics/by-color", validateAnalyticsQuery, controller.byColor);
   router.get("/analytics/directions", validateAnalyticsQuery, controller.directions);
   router.get("/analytics/daily", validateAnalyticsQuery, controller.daily);
+  router.get("/analytics/hourly", validateAnalyticsQuery, controller.hourly);
   router.get("/events", validateAnalyticsQuery, validatePaginationQuery, controller.recentEvents);
+  router.get("/events/export", validateAnalyticsQuery, controller.exportCsv);
+  router.get("/sessions", validatePaginationQuery, controller.sessions);
   router.get("/stream/status", controller.streamStatus);
 
   return router;

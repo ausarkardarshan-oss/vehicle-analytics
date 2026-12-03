@@ -50,6 +50,8 @@ temp/
 # Docker / Database Volumes
 pgdata/
 postgres-data/
+database/backups/
+data/
 
 # OS & Editors
 .DS_Store
