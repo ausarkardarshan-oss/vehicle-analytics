@@ -1,0 +1,20 @@
+################################################################################
+# DeepStream nvdsanalytics Configuration - Virtual Line Crossing
+# Coordinates correspond to a 1280x720 muxed stream (y = 432 = 0.60 height).
+################################################################################
+
+[property]
+enable=1
+config-width=1280
+config-height=720
+osd-mode=2
+display-font-size=12
+
+[line-crossing-stream-0]
+enable=1
+# Format: x1;y1;x2;y2;x3;y3;x4;y4 (direction arrow + counting line)
+line-crossing-Incoming=640;360;640;500;0;432;1280;432
+line-crossing-Outgoing=640;500;640;360;0;432;1280;432
+class-id=0;1;2;3
+extended=0
+mode=balanced

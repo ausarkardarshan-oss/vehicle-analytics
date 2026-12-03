@@ -1,0 +1,87 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: vehicle-mediamtx
+    restart: unless-stopped
+    ports:
+      - "${RTSP_PORT:-8554}:8554"
+      - "${HLS_PORT:-8888}:8888"
+      - "127.0.0.1:9997:9997"
+    volumes:
+      - ./video-server/mediamtx.yml:/mediamtx.yml:ro
+    mem_limit: 256m
+    networks:
+      - vehicle-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vehicle-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vehicle_analytics}
+      POSTGRES_USER: ${POSTGRES_USER:-vehicle_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vehicle_user} -d ${POSTGRES_DB:-vehicle_analytics}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    networks:
+      - vehicle-net
+
+  backend:
+    build:
+      context: ./backend
+    container_name: vehicle-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      BACKEND_PORT: 5000
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-vehicle_analytics}
+      POSTGRES_USER: ${POSTGRES_USER:-vehicle_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_password}
+      MEDIAMTX_API_URL: http://mediamtx:9997
+      RTSP_STREAM_PATH: ${RTSP_STREAM_PATH:-traffic}
+      RTSP_URL: ${RTSP_URL:-rtsp://localhost:8554/traffic}
+      VITE_HLS_STREAM_URL: ${VITE_HLS_STREAM_URL:-http://localhost:8888/traffic/index.m3u8}
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+    mem_limit: 256m
+    networks:
+      - vehicle-net
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5000/api}
+        VITE_HLS_STREAM_URL: ${VITE_HLS_STREAM_URL:-http://localhost:8888/traffic/index.m3u8}
+    container_name: vehicle-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    mem_limit: 128m
+    networks:
+      - vehicle-net
+
+volumes:
+  pgdata:
+
+networks:
+  vehicle-net:
+    driver: bridge

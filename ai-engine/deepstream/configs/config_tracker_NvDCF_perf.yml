@@ -1,0 +1,37 @@
+%YAML:1.0
+################################################################################
+# NvDCF Tracker Low-Level Tuning Template (DeepStream 7.1)
+################################################################################
+
+BaseConfig:
+  minDetectorConfidence: 0.35
+
+TargetManagement:
+  enableBboxUnClipping: 1
+  preserveStreamUpdateOrder: 0
+  maxTargetsPerStream: 150
+  minIouDiff4NewTarget: 0.5
+  minTrackerConfidence: 0.2
+  probationAge: 2
+  maxShadowTrackingAge: 15
+  earlyTerminationAge: 1
+
+TrajectoryManagement:
+  useUniqueID: 1
+
+DataAssociator:
+  dataAssociatorType: 0
+  associationMatcherType: 0
+  checkClassMatch: 1
+  minMatchingScore4Overall: 0.4
+  minMatchingScore4SizeSimilarity: 0.5
+  minMatchingScore4Iou: 0.25
+  minMatchingScore4VisualSimilarity: 0.5
+
+StateEstimator:
+  stateEstimatorType: 1
+  processNoiseVar4Loc: 2.0
+  processNoiseVar4Size: 1.0
+  processNoiseVar4Vel: 0.1
+  measurementNoiseVar4Loc: 1.0
+  measurementNoiseVar4Size: 1.0

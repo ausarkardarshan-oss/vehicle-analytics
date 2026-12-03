@@ -1,0 +1,9 @@
+White
+Black
+Silver
+Gray
+Red
+Blue
+Green
+Yellow
+Other

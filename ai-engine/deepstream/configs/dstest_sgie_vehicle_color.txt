@@ -1,0 +1,28 @@
+################################################################################
+# Secondary GIE (SGIE): Vehicle Color Classifier for NVIDIA DeepStream (nvinfer)
+# Operates on crops emitted by PGIE (gie-unique-id=1).
+# Status: Template configuration; supply an ONNX/ETLT color classifier model.
+################################################################################
+
+[property]
+gpu-id=0
+net-scale-factor=1.0
+offsets=123.675;116.28;103.53
+model-color-format=0
+onnx-file=../../models/vehicle_color_classifier.onnx
+model-engine-file=../../models/vehicle_color_classifier_b16_gpu0_fp16.engine
+labelfile-path=labels_colors.txt
+batch-size=16
+network-mode=2
+gie-unique-id=2
+# 2 = Secondary mode (crop primary bounding boxes)
+process-mode=2
+# 1 = Classifier
+network-type=1
+operate-on-gie-id=1
+# Operate on Car(0), Motorcycle(1), Bus(2), Truck(3)
+operate-on-class-ids=0;1;2;3
+classifier-async-mode=0
+classifier-threshold=0.35
+input-object-min-width=32
+input-object-min-height=32

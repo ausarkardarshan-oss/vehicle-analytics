@@ -1,0 +1,55 @@
+###############################################################################
+# MediaMTX Configuration - Real-Time Vehicle Analytics Pipeline
+# Tuned for low memory overhead on local Windows + WSL2 Docker Desktop.
+###############################################################################
+
+# Logging
+logLevel: info
+logDestinations: [stdout]
+
+# Built-in REST API (used by Backend Phase 7 to inspect live stream status)
+api: yes
+apiAddress: :9997
+
+# Internal authentication: allow local streaming and API queries from localhost/Docker subnets
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: []
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+  - user: any
+    ips: ["127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+    permissions:
+      - action: api
+      - action: metrics
+
+# RTSP Server (primary ingest from FFmpeg/camera and feed to Python AI Engine)
+rtsp: yes
+rtspAddress: :8554
+rtspTransports: [tcp]
+
+# HLS Server (browser-compatible preview for React Dashboard Phase 8)
+hls: yes
+hlsAddress: :8888
+hlsAllowOrigins: ["*"]
+hlsVariant: lowLatency
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+
+# Disable unused protocols to conserve RAM
+rtmp: no
+webrtc: no
+srt: no
+
+# Stream paths
+paths:
+  traffic:
+    # Default publisher path: rtsp://localhost:8554/traffic
+    source: publisher
+
+  traffic_annotated:
+    # Optional path for annotated AI output frames
+    source: publisher
